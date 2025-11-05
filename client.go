@@ -1,7 +1,11 @@
 package ClipProtocol
 
 import (
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"time"
@@ -9,13 +13,20 @@ import (
 
 type ProtocolClient struct {
 	CPP ProtocolPacket
-	//PacketID      uint64   //todo Beta
-	//conn          net.Conn //todo Beta
-	//dataTransOver chan int //todo Beta
+
+	name string
+	key  [32]byte
 }
 
-func NewClient() *ProtocolClient {
-	return &ProtocolClient{}
+func NewClient(name string, key [32]byte) (*ProtocolClient, error) {
+	if len(name) > 16 {
+		return nil, fmt.Errorf("name too long")
+	}
+
+	return &ProtocolClient{
+		name: name,
+		key:  key,
+	}, nil
 }
 
 func (cpc *ProtocolClient) SendData(port int, data string) {
@@ -26,12 +37,21 @@ func (cpc *ProtocolClient) SendData(port int, data string) {
 		return
 	}
 	defer conn.Close()
-	packetID := uint64(time.Now().Unix())
-	packets, err := cpc.CPP.genPacketSliceFromString(packetID, data)
+
+	// 加密
+	encryptedData, err := cpc.encryptData([]byte(data))
 	if err != nil {
 		log.Fatal(err)
 		return
 	}
+
+	packetID := uint64(time.Now().Unix())
+	packets, err := cpc.CPP.genPacketSliceFromString(packetID, string(encryptedData))
+	if err != nil {
+		log.Fatal(err)
+		return
+	}
+
 	for _, packet := range packets {
 		n, err := conn.Write(packet)
 		if err != nil {
@@ -59,81 +79,25 @@ func (cpc *ProtocolClient) SendStopCmd(port int) {
 	fmt.Println("SendStopCmd:", n, "bytes")
 }
 
-//Beta版本，复用链接，可双向通信
-//todo Beta
-//func BetaNewClient(address string) *ProtocolClient {
-//	conn, err := net.Dial("udp", address)
-//	if err != nil {
-//		log.Fatal(err)
-//		return nil
-//	}
-//	//fmt.Println("remote", conn.RemoteAddr())
-//	//fmt.Println("local", conn.LocalAddr())
-//	return &ProtocolClient{
-//		conn:          conn,
-//		CPP:           ProtocolPacket{},
-//		dataTransOver: make(chan int, 1),
-//	}
-//}
-//todo Beta
-//func (cpc *ProtocolClient) BetaRun() {
-//	//defer cpc.conn.Close()
-//	for {
-//		select {
-//		case <-cpc.dataTransOver:
-//			fmt.Println("dataTransOver")
-//			return
-//		default:
-//			cpc.BetaGetReplyData()
-//		}
-//	}
-//}
-//todo Beta
-//func (cpc *ProtocolClient) BetaSendData(data string) {
-//	cpc.PacketID = uint64(time.Now().Unix())
-//	packets, err := cpc.CPP.genPacketSliceFromString(cpc.PacketID, data)
-//	if err != nil {
-//		log.Fatal(err)
-//		return
-//	}
-//	for _, packet := range packets {
-//		n, err := cpc.conn.Write(packet)
-//		if err != nil {
-//			return
-//		}
-//		fmt.Println("Sent:", n, "bytes")
-//	}
-//	cpc.BetaRun()
-//}
-//todo Beta
-//func (cpc *ProtocolClient) BetaSendStopCmd() {
-//	packetID := time.Now().Unix()
-//	packet := cpc.CPP.genStopCmdPacket(uint64(packetID))
-//	n, err := cpc.conn.Write(packet)
-//	if err != nil {
-//		log.Fatal(err)
-//		return
-//	}
-//	fmt.Println("SendStopCmd:", n, "bytes")
-//	cpc.BetaRun()
-//}
-//todo Beta
-//func (cpc *ProtocolClient) BetaGetReplyData() {
-//	buf := make([]byte, 1024)
-//	n, err := cpc.conn.Read(buf)
-//	if err != nil {
-//		fmt.Println(err)
-//		return
-//	}
-//	fmt.Println("BetaGetReplyData:", n, "bytes")
-//	packetID, err := cpc.CPP.getPacketID(buf[:n])
-//	if err != nil {
-//		fmt.Println(err)
-//		return
-//	}
-//	if packetID == cpc.PacketID {
-//		cpc.dataTransOver <- 1
-//		fmt.Println("BetaGetReplyData:", packetID)
-//		return
-//	}
-//}
+func (cpc *ProtocolClient) encryptData(plaintext []byte) ([]byte, error) {
+	block, err := aes.NewCipher(cpc.key[:])
+	if err != nil {
+		return nil, err
+	}
+
+	nonce := make([]byte, 16)
+	if _, err = io.ReadFull(rand.Reader, nonce); err != nil {
+		return nil, err
+	}
+
+	// 创建 CTR 加密器
+	stream := cipher.NewCTR(block, nonce)
+	// 分配密文空间 (nonce + 密文)
+	ciphertext := make([]byte, len(nonce)+len(plaintext))
+	// 将 nonce 复制到密文开头
+	copy(ciphertext[:len(nonce)], nonce)
+	// 执行加密
+	stream.XORKeyStream(ciphertext[len(nonce):], plaintext)
+	header := append([]byte{uint8(len(cpc.name))}, cpc.name...)
+	return append(header, ciphertext...), nil
+}

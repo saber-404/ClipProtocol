@@ -1,6 +1,9 @@
 package ClipProtocol
 
 import (
+	"crypto/aes"
+	"crypto/cipher"
+	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -19,6 +22,8 @@ type ProtocolServer struct {
 	quit          chan int
 	dataTransOver chan int
 	Result        string
+
+	whiteClient map[string][32]byte // 客户端白名单 客户端名称:解密密钥
 }
 
 type HandlerData struct {
@@ -43,6 +48,7 @@ func NewServer(address string) *ProtocolServer {
 		DataMap:       map[uint64]*HandlerData{},
 		quit:          make(chan int, 1),
 		dataTransOver: make(chan int, 1),
+		whiteClient:   map[string][32]byte{},
 	}
 }
 
@@ -68,11 +74,12 @@ func (CPS *ProtocolServer) HandlerDataPacket(packet Packet) {
 	if err != nil {
 		return
 	}
+
 	if Flag == StopCmdPacketFlag { //处理终止命令包
-		//CPS.replyClient(packetID) //todo Beta
 		CPS.quit <- 1
 		return
 	}
+
 	//处理数据包
 	v, exists := CPS.DataMap[packetID]
 	if !exists {
@@ -91,14 +98,15 @@ func (CPS *ProtocolServer) HandlerDataPacket(packet Packet) {
 			v.PacketSlice[packetNum] = Data
 		}
 	}
+
 	if uint64(len(CPS.DataMap[packetID].Check)) == packetCount {
 		str := CPS.CPP.genStringDataOfFromPacketSlice(CPS.DataMap[packetID].PacketSlice)
 		CPS.dataTransOver <- 1
-		CPS.Result = str
+		// 解密数据
+		data, _ := CPS.decryptData([]byte(str))
+		CPS.Result = string(data)
 		delete(CPS.DataMap, packetID)
-		//CPS.replyClient(packetID) //todo Beta
 	}
-
 }
 
 func (CPS *ProtocolServer) run() {
@@ -134,18 +142,29 @@ func (CPS *ProtocolServer) clearMem(timeout time.Duration) {
 	}
 }
 
-//回复客户端消息
-//todo Beta
-//func (CPS *ProtocolServer) replyClient(packetID uint64) {
-//	err, p := CPS.CPP.genReplyClientMessagePacket(packetID)
-//	if err != nil {
-//		return
-//	}
-//	fmt.Println(CPS.ClientAddr.String())
-//	n, err := CPS.Conn.WriteToUDP(p, CPS.ClientAddr)
-//	if err != nil {
-//		fmt.Println(err)
-//		return
-//	}
-//	fmt.Println("回复客户端消息", n)
-//}
+func (CPS *ProtocolServer) LoadWhiteClient(whitelist map[string][32]byte) {
+	CPS.whiteClient = whitelist
+}
+
+func (CPS *ProtocolServer) decryptData(ciphertext []byte) ([]byte, error) {
+	nameLen := int(ciphertext[0])
+	name := string(ciphertext[1 : 1+nameLen])
+	key, ok := CPS.whiteClient[name]
+	if !ok {
+		return nil, errors.New("client not in white list")
+	}
+
+	block, err := aes.NewCipher(key[:])
+	if err != nil {
+		return nil, err
+	}
+
+	// 提取 nonce 和密文
+	nonce := ciphertext[1+nameLen : 1+nameLen+16]
+	actualCiphertext := ciphertext[1+nameLen+16:]
+
+	stream := cipher.NewCTR(block, nonce)
+	plaintext := make([]byte, len(ciphertext)-1-nameLen-16)
+	stream.XORKeyStream(plaintext, actualCiphertext)
+	return plaintext, nil
+}

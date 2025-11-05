@@ -9,14 +9,26 @@ import (
 )
 
 func TestSendStopCmd(t *testing.T) {
-	NewClient().SendStopCmd(9000)
+	name := "test"
+	key := [32]byte{1, 2, 3, 4, 5, 6}
+	client, err := NewClient(name, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.SendStopCmd(9000)
 }
 
 func TestSendData(t *testing.T) {
-
-	data := RandomAlphaString(20)
+	//data := RandomAlphaString(20)
+	data := "oKqNlYwIiMQwRsZZZZZZ"
 	fmt.Println(data)
-	NewClient().SendData(9000, data)
+	name := "test"
+	key := [32]byte{1, 2, 3, 4, 5, 6}
+	client, err := NewClient(name, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.SendData(9000, data)
 }
 
 func TestRandomOrderPacket(t *testing.T) {
@@ -47,10 +59,3 @@ func TestRandomOrderPacket(t *testing.T) {
 		fmt.Println("Sent:", n, "bytes")
 	}
 }
-
-//todo Beta
-//func TestBeta(t *testing.T) {
-//	client := BetaNewClient("192.168.0.106:9000")
-//	client.BetaSendData("test")
-//	client.BetaSendStopCmd()
-//}

@@ -57,7 +57,7 @@ func (cpp *ProtocolPacket) setFlag(trantype, other, dataLen uint16) (err error) 
 	}
 }
 
-//解析数据包
+// 解析数据包
 func (cpp *ProtocolPacket) parsePacket(packet []byte) (err error, PacketID, PacketNum, PacketCount uint64, Flag uint16, Data []byte) {
 	PacketLength := uint16(len(packet))
 	if PacketLength < MinClipProtocolPacketSize ||
@@ -99,26 +99,26 @@ func (cpp *ProtocolPacket) parsePacket(packet []byte) (err error, PacketID, Pack
 	return
 }
 
-//获取数据包中的数据
+// 获取数据包中的数据
 func (cpp *ProtocolPacket) getPacketData(packet []byte) (data []byte, err error) {
 	err, _, _, _, _, data = cpp.parsePacket(packet)
 	return
 }
 
-//获取数据包ID
+// 获取数据包ID
 func (cpp *ProtocolPacket) getPacketID(packet []byte) (packetID uint64, err error) {
 	err, packetID, _, _, _, _ = cpp.parsePacket(packet)
 	return
 }
 
-//获取数据包 次序 总数
+// 获取数据包 次序 总数
 func (cpp *ProtocolPacket) getPacketNumAndCount(packet []byte) (packetNum, packetCount uint64, err error) {
 	err, _, packetNum, packetCount, _, _ = cpp.parsePacket(packet)
 	return
 }
 
-//生成结束命令的命令包
-//packetID 命令包ID 可以使用时间戳
+// 生成结束命令的命令包
+// packetID 命令包ID 可以使用时间戳
 func (cpp *ProtocolPacket) genStopCmdPacket(packetID uint64) []byte {
 	err, i := cpp.genDataPacket(packetID, 0, 1, StopCmdFlag, nil)
 	if err != nil {
@@ -127,12 +127,12 @@ func (cpp *ProtocolPacket) genStopCmdPacket(packetID uint64) []byte {
 	return i
 }
 
-//生成数据包
-//packetID 命令包ID 可以使用时间戳
-//PacketNum 第几个包
-//PacketCount 总包数
-//trantype 数据包类型 DataFlag -> 数据包 DataStopCmdFlag -> 结束命令
-//data 包内数据最大 MaxClipProtocolPacketDataSize
+// 生成数据包
+// packetID 命令包ID 可以使用时间戳
+// PacketNum 第几个包
+// PacketCount 总包数
+// trantype 数据包类型 DataFlag -> 数据包 DataStopCmdFlag -> 结束命令
+// data 包内数据最大 MaxClipProtocolPacketDataSize
 func (cpp *ProtocolPacket) genDataPacket(packetID, PacketNum, PacketCount uint64, trantype uint16, data []byte) (err error, packet []byte) {
 	if PacketCount < PacketNum {
 		err = errors.New("the PacketCount < PacketNum, please check it")
@@ -156,7 +156,7 @@ func (cpp *ProtocolPacket) genDataPacket(packetID, PacketNum, PacketCount uint64
 	return
 }
 
-//从字符串生成数据包切片[]Packet
+// 从字符串生成数据包切片[]Packet
 func (cpp *ProtocolPacket) genPacketSliceFromString(packetID uint64, strData string) (packetSlice []Packet, err error) {
 	//	字符串转[]byte
 	data := []byte(strData)
@@ -187,52 +187,17 @@ func (cpp *ProtocolPacket) genPacketSliceFromString(packetID uint64, strData str
 	return
 }
 
-//从[]Packet生成字符串
+// 从[]Packet生成字符串
 func (cpp *ProtocolPacket) genStringDataOfFromPacketSlice(packetSlice []DataOfPacket) (strData string) {
 	var (
 		byteOfStr []byte
 	)
+
 	for _, v := range packetSlice {
 		byteOfStr = append(byteOfStr, v...)
 	}
+
 	return string(byteOfStr)
-	//var (
-	//	byteOfStr     []byte
-	//	FirstPacketID uint64
-	//)
-	//FirstPacketID, err = cpp.getPacketID(packetSlice[0])
-	//l := uint64(len(packetSlice))
-	//for i, packet := range packetSlice {
-	//	var (
-	//		PacketID    uint64
-	//		PacketData  []byte
-	//		PacketNum   uint64
-	//		PacketCount uint64
-	//	)
-	//	PacketID, err = cpp.getPacketID(packet)
-	//	if err != nil {
-	//		return "", err
-	//	}
-	//	if FirstPacketID != PacketID {
-	//		return "", errors.New("the packetSlice has different PacketID")
-	//	}
-	//	PacketNum, PacketCount, err = cpp.getPacketNumAndCount(packet)
-	//	if err != nil {
-	//		return "", err
-	//	}
-	//	if uint64(i) != PacketNum {
-	//		return "", errors.New("the packetSlice order is wrong")
-	//	}
-	//	if l != PacketCount {
-	//		return "", errors.New("the packetSlice length is wrong")
-	//	}
-	//	PacketData, err = cpp.getPacketData(packet)
-	//	if err != nil {
-	//		return "", err
-	//	}
-	//	byteOfStr = append(byteOfStr, PacketData...)
-	//}
-	//return string(byteOfStr), nil
 }
 
 func (cpp *ProtocolPacket) genReplyClientMessagePacket(packetID uint64) (err error, p Packet) {
