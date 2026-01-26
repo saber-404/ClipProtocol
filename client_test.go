@@ -8,15 +8,16 @@ import (
 	"time"
 )
 
+const TestKey = "testKey"
+
 func TestSendStopCmd(t *testing.T) {
-	NewClient().SendStopCmd(9000)
+	NewClient([]byte(TestKey)).SendStopCmd(9000)
 }
 
 func TestSendData(t *testing.T) {
-
 	data := RandomAlphaString(20)
 	fmt.Println(data)
-	NewClient().SendData(9000, data)
+	NewClient([]byte(TestKey)).SendData(9000, data)
 }
 
 func TestRandomOrderPacket(t *testing.T) {
@@ -47,10 +48,3 @@ func TestRandomOrderPacket(t *testing.T) {
 		fmt.Println("Sent:", n, "bytes")
 	}
 }
-
-//todo Beta
-//func TestBeta(t *testing.T) {
-//	client := BetaNewClient("192.168.0.106:9000")
-//	client.BetaSendData("test")
-//	client.BetaSendStopCmd()
-//}

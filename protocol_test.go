@@ -52,23 +52,6 @@ func Test_checkPacket(t *testing.T) {
 }
 
 func Test_main(t *testing.T) {
-	/*	data := "2pc0"
-		fmt.Println(hex.EncodeToString([]byte(data)))*/
-	//fmt.Println(10 / 3)
-	//fmt.Println(10 % 2)
-	//
-	//a, b := 10, 3
-	//result := a / b
-	//ceilResult := math.Ceil(float64(result))
-	//
-	//fmt.Printf("a / b = %d\n", result)
-	//fmt.Printf("a / b 的向上取整结果 = %.2f\n", ceilResult)
-
-	//m := make(map[int]string, 9)
-	//m[1] = "z"
-	//m[5] = "b"
-	//m[1] = "d"
-	//fmt.Println(len(m))
 	// 获取本机的IP地址
 	addrs, err := net.InterfaceAddrs()
 	if err != nil {
@@ -165,7 +148,7 @@ func Test_genPacketSliceFromString(t *testing.T) {
 	strData := strings.Repeat("2pc0", 500)
 	var c ProtocolPacket
 	var packetID = uint64(time.Now().Unix())
-	packets, err := c.genPacketSliceFromString(packetID, strData)
+	packets, err := c.genPacketsFromData(packetID, []byte(strData))
 	if err != nil {
 		fmt.Println(err)
 		return
@@ -199,21 +182,3 @@ func RandomAlphaString(length int) string {
 	MetaString := "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 	return randString(MetaString, length)
 }
-
-//func Test_genStringFromPacketSlice(t *testing.T) {
-//	strData := RandomAlphaString(2000)
-//	var c ProtocolPacket
-//	var packetID = uint64(time.Now().Unix())
-//	packets, _ := c.genPacketSliceFromString(packetID, strData)
-//	str, err := c.genStringDataOfFromPacketSlice(packets)
-//	if err != nil {
-//		fmt.Println(err)
-//		return
-//	}
-//	if str == strData {
-//		fmt.Println("OK")
-//	} else {
-//		fmt.Println("FAIL")
-//	}
-//	return
-//}

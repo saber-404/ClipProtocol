@@ -1,6 +1,7 @@
 package ClipProtocol
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"log"
 	"net"
@@ -12,9 +13,9 @@ const (
 )
 
 type ProtocolServer struct {
-	Conn *net.UDPConn
-	//ClientAddr    *net.UDPAddr //todo Beta
+	Conn          *net.UDPConn
 	CPP           ProtocolPacket
+	Key           []byte
 	DataMap       map[uint64]*HandlerData
 	quit          chan int
 	dataTransOver chan int
@@ -26,20 +27,25 @@ type HandlerData struct {
 	Check       map[uint64]bool
 }
 
-func NewServer(address string) *ProtocolServer {
+func NewServer(address string, key []byte) *ProtocolServer {
 	udpAddr, err := net.ResolveUDPAddr("udp", address)
 	if err != nil {
 		log.Fatal(err)
 		return nil
 	}
+
 	conn, err := net.ListenUDP("udp", udpAddr)
 	if err != nil {
 		log.Fatal(err)
 		return nil
 	}
+
+	// 使用SHA256对key做hash运算 得到32位 []byte
+	hashedKey := sha256.Sum256(key)
 	return &ProtocolServer{
 		Conn:          conn,
 		CPP:           ProtocolPacket{},
+		Key:           hashedKey[:],
 		DataMap:       map[uint64]*HandlerData{},
 		quit:          make(chan int, 1),
 		dataTransOver: make(chan int, 1),
@@ -69,7 +75,6 @@ func (CPS *ProtocolServer) HandlerDataPacket(packet Packet) {
 		return
 	}
 	if Flag == StopCmdPacketFlag { //处理终止命令包
-		//CPS.replyClient(packetID) //todo Beta
 		CPS.quit <- 1
 		return
 	}
@@ -92,20 +97,23 @@ func (CPS *ProtocolServer) HandlerDataPacket(packet Packet) {
 		}
 	}
 	if uint64(len(CPS.DataMap[packetID].Check)) == packetCount {
-		str := CPS.CPP.genStringDataOfFromPacketSlice(CPS.DataMap[packetID].PacketSlice)
+		encryptedData := CPS.CPP.getDataFromPackets(CPS.DataMap[packetID].PacketSlice)
+		decryptedData, err := CPS.CPP.Decrypt(CPS.Key, encryptedData)
+		if err != nil {
+			log.Printf("Decryption failed: %v", err)
+			CPS.Result = ""
+			return
+		}
+		CPS.Result = string(decryptedData)
 		CPS.dataTransOver <- 1
-		CPS.Result = str
 		delete(CPS.DataMap, packetID)
-		//CPS.replyClient(packetID) //todo Beta
 	}
 
 }
 
 func (CPS *ProtocolServer) run() {
 	buf := make([]byte, MaxClipProtocolPacketSize)
-	n, addr, err := CPS.Conn.ReadFromUDP(buf)
-	fmt.Println(addr) //todo Beta
-	//CPS.ClientAddr = addr //todo Beta
+	n, _, err := CPS.Conn.ReadFromUDP(buf)
 	if err != nil {
 		fmt.Println(err)
 		return
@@ -122,30 +130,13 @@ func (CPS *ProtocolServer) clearMem(timeout time.Duration) {
 			if len(CPS.DataMap) == 0 {
 				continue
 			}
-			//fmt.Println("清理前", len(CPS.DataMap))
+
 			OldPacketID := uint64(time.Now().Add(timeout).Unix())
 			for packetID := range CPS.DataMap {
 				if packetID < OldPacketID {
 					delete(CPS.DataMap, packetID)
 				}
 			}
-			//fmt.Println("清理后", len(CPS.DataMap))
 		}
 	}
 }
-
-//回复客户端消息
-//todo Beta
-//func (CPS *ProtocolServer) replyClient(packetID uint64) {
-//	err, p := CPS.CPP.genReplyClientMessagePacket(packetID)
-//	if err != nil {
-//		return
-//	}
-//	fmt.Println(CPS.ClientAddr.String())
-//	n, err := CPS.Conn.WriteToUDP(p, CPS.ClientAddr)
-//	if err != nil {
-//		fmt.Println(err)
-//		return
-//	}
-//	fmt.Println("回复客户端消息", n)
-//}

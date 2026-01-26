@@ -6,7 +6,7 @@ import (
 )
 
 func TestStartServer(t *testing.T) {
-	server := NewServer("0.0.0.0:9000")
+	server := NewServer("0.0.0.0:9000", []byte(TestKey))
 	server.Run(HandlerFunc)
 }
 
