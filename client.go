@@ -9,13 +9,14 @@ import (
 
 type ProtocolClient struct {
 	CPP ProtocolPacket
+	Key []byte
 	//PacketID      uint64   //todo Beta
 	//conn          net.Conn //todo Beta
 	//dataTransOver chan int //todo Beta
 }
 
-func NewClient() *ProtocolClient {
-	return &ProtocolClient{}
+func NewClient(key []byte) *ProtocolClient {
+	return &ProtocolClient{Key: key}
 }
 
 func (cpc *ProtocolClient) SendData(port int, data string) {
@@ -27,7 +28,14 @@ func (cpc *ProtocolClient) SendData(port int, data string) {
 	}
 	defer conn.Close()
 	packetID := uint64(time.Now().Unix())
-	packets, err := cpc.CPP.genPacketSliceFromString(packetID, data)
+
+	encryptedData, err := cpc.CPP.Encrypt(cpc.Key, []byte(data))
+	if err != nil {
+		log.Fatal(err)
+		return
+	}
+
+	packets, err := cpc.CPP.genPacketsFromData(packetID, encryptedData)
 	if err != nil {
 		log.Fatal(err)
 		return
