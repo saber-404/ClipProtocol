@@ -15,6 +15,7 @@ type ProtocolServer struct {
 	Conn *net.UDPConn
 	//ClientAddr    *net.UDPAddr //todo Beta
 	CPP           ProtocolPacket
+	Key           []byte
 	DataMap       map[uint64]*HandlerData
 	quit          chan int
 	dataTransOver chan int
@@ -26,7 +27,7 @@ type HandlerData struct {
 	Check       map[uint64]bool
 }
 
-func NewServer(address string) *ProtocolServer {
+func NewServer(address string, key []byte) *ProtocolServer {
 	udpAddr, err := net.ResolveUDPAddr("udp", address)
 	if err != nil {
 		log.Fatal(err)
@@ -40,6 +41,7 @@ func NewServer(address string) *ProtocolServer {
 	return &ProtocolServer{
 		Conn:          conn,
 		CPP:           ProtocolPacket{},
+		Key:           key,
 		DataMap:       map[uint64]*HandlerData{},
 		quit:          make(chan int, 1),
 		dataTransOver: make(chan int, 1),
@@ -92,9 +94,15 @@ func (CPS *ProtocolServer) HandlerDataPacket(packet Packet) {
 		}
 	}
 	if uint64(len(CPS.DataMap[packetID].Check)) == packetCount {
-		str := CPS.CPP.genStringDataOfFromPacketSlice(CPS.DataMap[packetID].PacketSlice)
+		encryptedData := CPS.CPP.getDataFromPackets(CPS.DataMap[packetID].PacketSlice)
+		decryptedData, err := CPS.CPP.Decrypt(CPS.Key, encryptedData)
+		if err != nil {
+			log.Printf("Decryption failed: %v", err)
+			CPS.Result = ""
+			return
+		}
+		CPS.Result = string(decryptedData)
 		CPS.dataTransOver <- 1
-		CPS.Result = str
 		delete(CPS.DataMap, packetID)
 		//CPS.replyClient(packetID) //todo Beta
 	}
