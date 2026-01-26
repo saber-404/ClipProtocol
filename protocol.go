@@ -156,10 +156,8 @@ func (cpp *ProtocolPacket) genDataPacket(packetID, PacketNum, PacketCount uint64
 	return
 }
 
-//从字符串生成数据包切片[]Packet
-func (cpp *ProtocolPacket) genPacketSliceFromString(packetID uint64, strData string) (packetSlice []Packet, err error) {
-	//	字符串转[]byte
-	data := []byte(strData)
+//从[]byte生成数据包切片[]Packet
+func (cpp *ProtocolPacket) genPacketsFromData(packetID uint64, data []byte) (packetSlice []Packet, err error) {
 	l := uint64(len(data))
 	//	计算出PacketNum PacketCount
 	PacketCount := l / MaxClipProtocolPacketDataSize
@@ -187,52 +185,15 @@ func (cpp *ProtocolPacket) genPacketSliceFromString(packetID uint64, strData str
 	return
 }
 
-//从[]Packet生成字符串
-func (cpp *ProtocolPacket) genStringDataOfFromPacketSlice(packetSlice []DataOfPacket) (strData string) {
+//从[]Packet生成[]byte
+func (cpp *ProtocolPacket) getDataFromPackets(packetSlice []DataOfPacket) []byte {
 	var (
 		byteOfStr []byte
 	)
 	for _, v := range packetSlice {
 		byteOfStr = append(byteOfStr, v...)
 	}
-	return string(byteOfStr)
-	//var (
-	//	byteOfStr     []byte
-	//	FirstPacketID uint64
-	//)
-	//FirstPacketID, err = cpp.getPacketID(packetSlice[0])
-	//l := uint64(len(packetSlice))
-	//for i, packet := range packetSlice {
-	//	var (
-	//		PacketID    uint64
-	//		PacketData  []byte
-	//		PacketNum   uint64
-	//		PacketCount uint64
-	//	)
-	//	PacketID, err = cpp.getPacketID(packet)
-	//	if err != nil {
-	//		return "", err
-	//	}
-	//	if FirstPacketID != PacketID {
-	//		return "", errors.New("the packetSlice has different PacketID")
-	//	}
-	//	PacketNum, PacketCount, err = cpp.getPacketNumAndCount(packet)
-	//	if err != nil {
-	//		return "", err
-	//	}
-	//	if uint64(i) != PacketNum {
-	//		return "", errors.New("the packetSlice order is wrong")
-	//	}
-	//	if l != PacketCount {
-	//		return "", errors.New("the packetSlice length is wrong")
-	//	}
-	//	PacketData, err = cpp.getPacketData(packet)
-	//	if err != nil {
-	//		return "", err
-	//	}
-	//	byteOfStr = append(byteOfStr, PacketData...)
-	//}
-	//return string(byteOfStr), nil
+	return byteOfStr
 }
 
 func (cpp *ProtocolPacket) genReplyClientMessagePacket(packetID uint64) (err error, p Packet) {
@@ -241,4 +202,12 @@ func (cpp *ProtocolPacket) genReplyClientMessagePacket(packetID uint64) (err err
 		return err, nil
 	}
 	return
+}
+
+func (cpp *ProtocolPacket) Encrypt(key []byte, plaintext []byte) ([]byte, error) {
+	return encrypt(key, plaintext)
+}
+
+func (cpp *ProtocolPacket) Decrypt(key []byte, ciphertext []byte) ([]byte, error) {
+	return decrypt(key, ciphertext)
 }
